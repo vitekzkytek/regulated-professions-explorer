@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regulated professions explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1><a href="#overview">Entry regulation of 53 professions in 48 jurisdictions</a></h1>
+    <p class="figs" id="figs">Loading the dataset…</p>
+    <nav class="bar">
+      <a href="#overview" id="nav-overview">Overview</a>
+      <a href="#about" id="nav-about">About the data</a>
+      <label class="search"><span class="vh">Search the dataset</span>
+        <input type="search" id="q" placeholder="Search activities, tracks, regimes" autocomplete="off" spellcheck="false">
+      </label>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="v-overview" hidden>
+    <div class="controls">
+      <label class="ctl"><span>Colour cells by</span><select id="metric"></select></label>
+      <label class="ctl"><span>Jurisdictions</span><select id="cols">
+        <option value="all">All 48</option><option value="eu">EU 27</option>
+        <option value="oecd">OECD (US as six states)</option><option value="us">US states</option>
+      </select></label>
+      <label class="ctl"><span>Order professions</span><select id="rowsort">
+        <option value="metric">By colour value</option><option value="az">A–Z</option><option value="tier">Dataset order</option>
+      </select></label>
+      <label class="ctl"><span>Order jurisdictions</span><select id="colsort">
+        <option value="metric">By colour value</option><option value="az">A–Z</option>
+      </select></label>
+      <label class="ctl"><span>Highlight</span><select id="hl"></select></label>
+    </div>
+    <div class="refbar" id="ref-wrap" hidden><label for="ref">Compare every cell with the same profession in</label><select id="ref"></select></div>
+    <div class="legend" id="legend"></div>
+    <p class="hint" id="hint"></p>
+    <div class="scroll" id="mwrap"><div class="matrix" id="matrix"></div></div>
+    <div id="results"></div>
+  </section>
+
+  <section id="v-slice" hidden></section>
+  <section id="v-pair" hidden></section>
+
+  <section id="v-about" hidden class="prose">
+    <h2>About the data</h2>
+    <p>Each cell of the overview is one profession in one jurisdiction: 53 professions × 48 jurisdictions = 2,544 pairs.
+      The jurisdictions are the OECD members, the five EU members outside the OECD, and six US states standing in for the United States.
+      For every pair, an LLM research agent searched the web for the legal requirements to enter the profession. It wrote a research report with sources,
+      and a second step extracted the findings into a fixed schema. The run took place on <span id="a-run"></span> with the model <code id="a-model"></code>.</p>
+
+    <h3>How a record is structured</h3>
+    <dl class="defs">
+      <dt>Regime</dt><dd>A distinct legal authorisation in the profession, for example “advocate”, “pharmacy owner-operator” or
+        “unregistered design work”. A pair can have several regimes, including unregulated ones. Recording an unregulated regime is a finding, not a gap.</dd>
+      <dt>Regulation type</dt><dd><b>Licence (automatic)</b>: entitlement follows once the formal criteria are met.
+        <b>Licence (discretionary)</b>: the authority keeps discretion beyond checking credentials, such as premises approval or a quota of seats.
+        <b>Registration</b>: a mandatory occupation-specific register with no qualification gate.
+        <b>Certification</b>: a voluntary scheme, so anyone may practise.
+        <b>Unregulated</b>: no occupation-specific requirement; generic business registration counts as unregulated.</dd>
+      <dt>Qualification track</dt><dd>One alternative route to a regime: education level and field, practice years, professional exam, costs.
+        Tracks are the price of admission.</dd>
+      <dt>Reserved activity</dt><dd>An activity that only holders of the regime may perform, with its legal basis and any threshold or constraint.
+        Reserved activities are what the licence buys.</dd>
+    </dl>
+
+    <h3>Derived measures in the overview</h3>
+    <dl class="defs">
+      <dt>Regulation status</dt><dd>Describes the mix of regimes recorded for the pair.
+        <b>Licensed regimes only</b>: every recorded way of practising needs a licence (a registration may sit beside it).
+        <b>Licensed and unregulated regimes</b>: part of the work needs a licence, and another part can be done freely; voluntary certification counts as free.
+        <b>Registration or certification, no licence</b> and <b>unregulated regimes only</b> complete the scale.
+        “Licensed” means a regime of type licence (automatic or discretionary), whatever its tracks and reserved activities.</dd>
+      <dt>Colours</dt><dd>Each measure has its own hue. Continuous measures use a continuous scale: the barrier and the comparison on a square-root axis, because most values sit near zero,
+        and the number of licensed regimes on a linear one. The regulation status uses dark and light blue for the two licensed mixes and orange for registration or certification without a licence. An outlined empty cell means the pair has no licensed regime;
+        a hatched cell means the value cannot be computed from the record.</dd>
+      <dt>Entry barrier</dt><dd>Typical years a model candidate needs to qualify: an adult with general upper-secondary education and no field-specific education or practice.
+        Every qualification track is costed as education years (field-specific secondary 1.5, post-secondary or short-cycle 2, bachelor 3, master 5, doctorate 8; a course 0.25),
+        plus the required practice years, plus 0.25 for a professional exam. The pair's barrier is the median cost over all tracks of its licensed regimes. Because it is a median over the routes the record lists, a jurisdiction that lists many variants of one route is pulled towards that route.
+        All recorded tracks count, including any for foreign qualifications, exemptions or holders of another licence that the record lists, so for some pairs the barrier is understated.
+        This is a deterministic approximation; “not computable” means no track has its practice years recorded.</dd>
+      <dt>Any professional exam</dt><dd>Whether at least one qualification track of the pair's licensed regimes requires a professional exam
+        (school final exams that are part of the education do not count).</dd>
+      <dt>Any chamber membership, any protected title</dt><dd>Whether at least one licensed regime of the pair requires membership of a professional chamber,
+        and whether at least one regime of any type protects the professional title.</dd>
+      <dt>Entry barrier vs a reference jurisdiction</dt><dd>“Stricter tier” or “looser tier” means one side has a licensed regime and the other only a registration
+        or nothing (or one has a registration and the other nothing). When both have a licensed regime, the colour shows the difference in entry barrier, in years.</dd>
+    </dl>
+
+    <h3>Caveats</h3>
+    <p>The records were extracted by a language model and have not been checked one by one. Only a small subset of pairs has been compared
+      with hand-coded ground truth. Treat a single record as a lead and verify it against the research report and the legal bases it cites.
+      Federal and regional variation (German Länder, Canadian provinces, Swiss cantons) is summarised as the agent recorded it.
+      Counts of tracks or activities reflect how finely a source enumerates them, not how restrictive the regulation is, so the overview does not colour by them.</p>
+    <p class="small" id="a-counts"></p>
+  </section>
+</main>
+
+<div id="tip" role="tooltip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
