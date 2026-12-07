@@ -8,10 +8,14 @@ Reads occupation.json and report.md for every profession x country of dataset.ym
     data/reports/<slug>.json  report.md per country, one file per profession (lazy)
     data/search.json          regime / track / activity texts for full-text search (lazy)
 
-    python build.py [--data DIR_OR_ZIP] [--config dataset.yml] [--out docs]
+The entry barrier is not computed here: it is read from the barriers folder of dataset.yml (pairs.csv, tracks.csv,
+meta.json), written by src/barriers/ in the regulovane-profese repository.
+
+    python build.py [--data DIR_OR_ZIP] [--barriers DIR] [--config dataset.yml] [--out docs]
 """
 import argparse
 import collections
+import csv
 import json
 import re
 import shutil
@@ -31,14 +35,6 @@ TYPE_CODE = {"licensed_automatic": "la", "licensed_discretionary": "ld", "certif
              "registration": "re", "unregulated": "un", None: "na"}
 ENTITY_CODE = {"individual": "i", "business": "b", None: ""}
 
-# Entry-barrier rubric (same as tmp/kapitola_dataset_obrazky/bariera.py in regulovane-profese). Model candidate: an adult with general
-# upper-secondary education and no field-specific education or practice. Every track of every regime is costed
-# as education years + practice years + 0.25 for an exam; no track is excluded. The pair's barrier is the
-# median cost over all tracks of the pair's licensed regimes (automatic or discretionary).
-EDU_YEARS = {"post_secondary_non_tertiary": 2, "short_cycle_tertiary": 2, "bachelor": 3, "master": 5, "doctorate": 8}
-SECONDARY = {"primary", "lower_secondary", "upper_secondary_general", "upper_secondary_vocational"}
-COURSE = re.compile(r"(?i)rekvalifik|requalif|retrain|\bNSK\b|course|kurz|lehrgang|training programme|short training")
-W_PRACTICE, EXAM_Y, COURSE_Y = 1.0, 0.25, 0.25
 
 EU = {"austria", "belgium", "bulgaria", "croatia", "cyprus", "czechia", "denmark", "estonia", "finland", "france",
       "germany", "greece", "hungary", "ireland", "italy", "latvia", "lithuania", "luxembourg", "malta", "netherlands",
@@ -88,27 +84,37 @@ def slug(text):
     return re.sub(r"[^a-z0-9]+", "_", unidecode(text).lower()).strip("_")
 
 
-def track_years(t):
-    """Years for one track for the model candidate; None if the practice years are not recorded."""
-    if t.get("practice_years") is None:
-        return None
-    lvl, field = t.get("education_level"), t.get("education_field_prescribed")
-    if COURSE.search(t.get("track_name", "")) and lvl not in EDU_YEARS:
-        edu = COURSE_Y
-    elif lvl in EDU_YEARS:
-        edu = EDU_YEARS[lvl]
-    elif lvl in SECONDARY:
-        edu = 1.5 if field else 0.0
-    else:
-        edu = COURSE_Y if (field or t.get("course_cost_eur")) else 0.0
-    return edu + W_PRACTICE * t["practice_years"] + (EXAM_Y if t.get("professional_exam_required") else 0.0)
+def fnum(x):
+    return float(x) if x not in ("", None) else None
 
 
-def pair_record(o):
+def load_barriers(folder):
+    """Pair rows {(prof, ctry): row} and track rows {(prof, ctry, regime_slug, track_index): row} of the barriers folder."""
+    with open(folder / "pairs.csv", encoding="utf-8") as f:
+        pairs = {(r["profession"], r["country"]): r for r in csv.DictReader(f)}
+    with open(folder / "tracks.csv", encoding="utf-8") as f:
+        tracks = {(r["profession"], r["country"], r["regime_slug"], int(r["track_index"])): r for r in csv.DictReader(f)}
+    return pairs, tracks, json.loads((folder / "meta.json").read_text())
+
+
+def pair_record(o, bar, trk):
+    """bar: the pair's row of pairs.csv; trk: {(regime_slug, track_index): row of tracks.csv}.
+
+    Each track of a licensed regime gets the barrier labels for the detail view: _y years (with the prerequisite
+    licence for a chained track; null when closed or not costable), _o open/chained/closed, _why the LLM's
+    rationale, _pre the required regime of a chained track, _m 1 if the track sets its regime's cost."""
     regs = o["regimes"]
     for r in regs:
-        for t in r.get("qualification_tracks", []):
-            t["_y"] = track_years(t)
+        for i, t in enumerate(r.get("qualification_tracks", [])):
+            x = trk.get((r.get("slug"), i))
+            if x is None:
+                continue
+            t["_y"] = fnum(x["years_with_prerequisite"])
+            t["_o"] = x["status"]
+            t["_why"] = x["rationale"] + (f" ({x['closed_reason'].replace('_', ' ')})" if x["closed_reason"] else "")
+            if x["prerequisite_regime_slug"]:
+                t["_pre"] = x["prerequisite_regime_slug"]
+            t["_m"] = int(x["regime_min"] == "True")
     types = {r.get("regulation_type") for r in regs}
     # Regulation status by the mix of regimes in the pair:
     #   3 licensed regimes only (registration may sit beside them; no lawful unregulated way to practise)
@@ -121,13 +127,15 @@ def pair_record(o):
     else:
         status = 1 if types & {"registration", "certification"} else 0
 
-    # all tracks of licensed regimes; the pair's barrier is the median cost over them
     open_tracks = [t for r in regs if r.get("regulation_type") in LIC for t in r.get("qualification_tracks", [])]
-    costs = [t["_y"] for t in open_tracks if t["_y"] is not None]
+    b = fnum(bar["barrier"])
     rec = {
         "s": status,
-        "b": round(statistics.median(costs), 3) if costs else None,
-        "bk": len(costs),
+        # barrier: median over licensed regimes of the cheapest open track (bmin/bmax: range over those regimes,
+        # bn: regimes costed, bc: licensed regimes with tracks, none open to a newcomer)
+        "b": round(b, 3) if b is not None else None,
+        "bmin": fnum(bar["barrier_min"]), "bmax": fnum(bar["barrier_max"]),
+        "bn": int(bar["n_regimes_used"]), "bc": int(bar["n_regimes_closed"]),
         # 1 if any track of a licensed regime requires a professional exam; None if no track is recorded
         "ex": int(any(t.get("professional_exam_required") for t in open_tracks)) if open_tracks else None,
         "ch": int(any(r.get("chamber_membership_required") for r in regs if r.get("regulation_type") in LIC))
@@ -172,12 +180,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(CONFIG))
     ap.add_argument("--data", help="dataset folder or zip (default: data in the config)")
+    ap.add_argument("--barriers", help="barriers folder (default: barriers in the config)")
     ap.add_argument("--out", default=str(HERE / "docs"))
     args = ap.parse_args()
     out = Path(args.out)
 
     cfg = yaml.safe_load(Path(args.config).read_text())
     data = Path(args.data or cfg["data"])
+    bar_pairs, bar_tracks, bar_meta = load_barriers(Path(args.barriers or cfg["barriers"]))
+    trk_by_pair = collections.defaultdict(dict)
+    for (bp, bc, rs, ti), x in bar_tracks.items():
+        trk_by_pair[(bp, bc)][(rs, ti)] = x
     prof_names = cfg["professions"]
     ctry_names = cfg["countries"]
     tier2_start = prof_names.index("Physiotherapy and massage")
@@ -205,7 +218,8 @@ def main():
     for prof, ctry, fname, text in read_pairs(data, profs, ctrys):
         if fname == "occupation.json":
             o = json.loads(text)
-            rec = pair_record(o)
+            assert (prof, ctry) in bar_pairs, f"no barrier row for {prof} / {ctry}"
+            rec = pair_record(o, bar_pairs[(prof, ctry)], trk_by_pair[(prof, ctry)])
             pi, ci = P[prof], C[ctry]
             idx = pi * len(ctrys) + ci
             pairs[idx] = rec
@@ -242,6 +256,7 @@ def main():
         path.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     meta = {"model": cfg.get("model"), "run": cfg.get("run"), "built": date.today().isoformat(),
+            "barrier_model": ", ".join(bar_meta["label_models"]), "barrier_labelled": bar_meta["labelled"]["last"][:10],
             "n_pairs": len(pairs), "n_regimes": n_regimes,
             "n_tracks": sum(len(r.get("qualification_tracks", [])) for d in occ.values() for o in d.values()
                             for r in o["regimes"]),

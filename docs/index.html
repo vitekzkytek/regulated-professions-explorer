@@ -82,11 +82,18 @@
       <dt>Colours</dt><dd>Each measure has its own hue. Continuous measures use a continuous scale: the barrier and the comparison on a square-root axis, because most values sit near zero,
         and the number of licensed regimes on a linear one. The regulation status uses dark and light blue for the two licensed mixes and orange for registration or certification without a licence. An outlined empty cell means the pair has no licensed regime;
         a hatched cell means the value cannot be computed from the record.</dd>
-      <dt>Entry barrier</dt><dd>Typical years a model candidate needs to qualify: an adult with general upper-secondary education and no field-specific education or practice.
-        Every qualification track is costed as education years (field-specific secondary 1.5, post-secondary or short-cycle 2, bachelor 3, master 5, doctorate 8; a course 0.25),
-        plus the required practice years, plus 0.25 for a professional exam. The pair's barrier is the median cost over all tracks of its licensed regimes. Because it is a median over the routes the record lists, a jurisdiction that lists many variants of one route is pulled towards that route.
-        All recorded tracks count, including any for foreign qualifications, exemptions or holders of another licence that the record lists, so for some pairs the barrier is understated.
-        This is a deterministic approximation; “not computable” means no track has its practice years recorded.</dd>
+      <dt>Entry barrier</dt><dd>Years a model candidate needs to obtain a licence: an adult with general upper-secondary education and no field-specific education, practice or licence.
+        <br>First, a language model (<code id="a-bmodel"></code>, <span id="a-bdate"></span>) read every qualification track of every licensed regime and decided whether it is
+        <b>open</b> to such a newcomer, <b>open via another licence</b> of the same record (a lower tier or an upgrade), or <b>closed</b>: it needs a licence of another profession,
+        a prior career or status, recognition of experience already gained, a case-by-case exemption, a foreign qualification, or it is a renewal or transitional rule.
+        It also noted whether the track requires a course outside formal education and the course length the record states. One call covered all jurisdictions of a profession.
+        <br>Then each track is costed by a fixed table: education years (field-specific secondary 1.5, post-secondary or short-cycle 2, bachelor 3, master 5, doctorate 8;
+        a mandatory course its stated length at 1,600 hours a year, at least 0.25; the larger of the two counts), plus the required practice years, plus 0.25 for a professional exam.
+        A route through another licence is combined with the shortest route to that licence: education counts once (the higher), practice and exams of both steps add up.
+        <br>A licensed regime costs its shortest open route; the pair's barrier is the <b>median over its licensed regimes</b>, with the range shown in the record.
+        Regimes whose tracks are all closed are counted, not costed. “Not computable” means no open route has its practice years recorded.
+        Tracks without a recorded education level are not filled in; a sensitivity check that inferred their training length moved 4% of pairs by 0.25 years or more.
+        The track table of each record shows the verdict and the model's one-sentence reason.</dd>
       <dt>Any professional exam</dt><dd>Whether at least one qualification track of the pair's licensed regimes requires a professional exam
         (school final exams that are part of the education do not count).</dd>
       <dt>Any chamber membership, any protected title</dt><dd>Whether at least one licensed regime of the pair requires membership of a professional chamber,

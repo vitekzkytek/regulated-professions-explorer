@@ -8,6 +8,8 @@
 #        "Physiotherapy and massage".
 
 data: /home/azureuser/cloudfiles/code/data/regulovane-profese/illustrative_dataset/data
+# entry barrier per pair and track, written by src/barriers/ in regulovane-profese. Overridable with --barriers.
+barriers: /home/azureuser/cloudfiles/code/data/regulovane-profese/illustrative_dataset/barriers
 run: "28–29 November 2026"
 model: claude-sonnet-5-5
 

@@ -100,6 +100,15 @@ function grad(colorAt, max, ticks, unit, lo = 0, linear = false) {
     `<span class="tick" style="left:${pos(v)}%">${v === max && unit !== '' && !linear ? '≥ ' : ''}${v > 0 && lo < 0 ? '+' : ''}${v}</span>`).join('')}</span><span class="gu">${esc(unit)}</span></span>`;
 }
 
+// one line on how the pair's barrier was formed: over how many licensed regimes, the range, closed regimes
+function barrierNote(r) {
+  const parts = [];
+  if (r.bn) parts.push(`median over ${r.bn} licensed regime${r.bn > 1 ? 's' : ''}` + (r.bn > 1 ? ` (range ${fmtY(r.bmin)}–${fmtY(r.bmax)})` : ''));
+  if (r.bc) parts.push(`${r.bc} licensed regime${r.bc > 1 ? 's' : ''} closed to newcomers`);
+  return parts.length ? `<div class="v">Barrier: ${esc(parts.join('; '))}</div>` : '';
+}
+const OPEN_LABEL = {open: 'Open', chained: 'Open via another licence', closed: 'Closed to newcomers'};
+
 // ---------- metrics ----------
 const LICd = r => r.s >= 2;                                       // pair has at least one licensed regime
 const nLic = rec => rec.r.filter(r => r[1] === 'la' || r[1] === 'ld').length;
@@ -194,7 +203,7 @@ function renderOverview() {
   $('#legend').innerHTML = m.legend();
   const refName = S.ctrys.find(c => c.slug === st.ref)?.name;
   $('#hint').textContent = st.metric === 'cmp' ? (!refName ? 'Pick a jurisdiction above: every cell will compare its entry barrier with the same profession there.'
-    : `Difference in entry barrier (median track cost, years) from ${refName}: red higher, blue lower, grey within ±0.25 years. `
+    : `Difference in entry barrier (years) from ${refName}: red higher, blue lower, grey within ±0.25 years. `
       + `Full-strength red or blue: a different tier, a licence on one side and only a registration or nothing on the other.`)
     : `Right-hand column and bottom row: ${m.sumLabel}. Hover a cell for a summary, click it for the full record; click a name to see one profession or one jurisdiction.`;
   const cols = orderCols(visibleCols()), rows = orderRows(cols), NC = S.ctrys.length;
@@ -236,7 +245,7 @@ function showTip(e, idx) {
   const hits = st.hits?.get(idx);
   tip.innerHTML = `<div class="tt">${esc(p.short)} · ${esc(c.name)}</div>
     <div><b>${esc(M[st.metric].label)}:</b> ${esc(M[st.metric].val(r))}</div>
-    ${r.bk ? `<div class="v">Barrier = median cost of ${r.bk} track${r.bk > 1 ? 's' : ''} of licensed regimes</div>` : ''}
+    ${LICd(r) ? barrierNote(r) : ''}
     <ul>${regs}${more}</ul>${hits ? `<div style="margin-top:6px"><b>${hits.length}</b> search match${hits.length > 1 ? 'es' : ''}</div>` : ''}`;
   tip.hidden = false; moveTip(e);
 }
@@ -302,8 +311,8 @@ function chipHTML(pSlug, cSlug, ri, g, occReg, bestTrack) {
   const tr = occReg ? `<div class="trk">${(occReg.qualification_tracks || []).map((t, ti) => {
     const parts = [t.education_level ? EDU_ABBR[t.education_level] : 'no level', t.practice_years != null ? (t.practice_years + ' y') : '? y'];
     if (t.professional_exam_required) parts.push('exam');
-    const tt = t.track_name + (t._y != null ? ` (cost ${fmtY(t._y)})` : '');
-    return `<span title="${esc(tt)}">${esc(parts.join(' · '))}</span>`;
+    const tt = t.track_name + (t._o ? ` · ${OPEN_LABEL[t._o]}` : '') + (t._y != null ? ` (${fmtY(t._y)})` : '');
+    return `<span${t._m ? ' class="best"' : t._o === 'closed' ? ' class="x"' : ''} title="${esc(tt)}">${esc(parts.join(' · '))}</span>`;
   }).join('')}</div>` : (g[4] ? `<div class="meta">${g[4]} qualification track${g[4] > 1 ? 's' : ''}</div>` : '');
   return `<a class="chip" href="#pair-${hs(pSlug)}--${hs(cSlug)}" data-reg="${ri}">
     <span class="nm">${esc(g[0])}</span>
@@ -354,7 +363,7 @@ async function renderProf(slug) {
   const none = items.filter(x => !LICd(x.r));
   v.innerHTML = `<p class="crumbs"><a href="#overview">Overview</a> / profession</p><h2>${esc(p.name)}</h2>
     <p class="lede">A licensed regime in <b>${lic.length}</b> of ${NC} jurisdictions. Median entry barrier where licensed: <b>${fmtY(median(b))}</b>.
-    Each dot is one jurisdiction's entry barrier (median track cost); hover for the name, click for the record.</p>
+    Each dot is one jurisdiction's entry barrier (median over its licensed regimes of the shortest route open to a newcomer); hover for the name, click for the record.</p>
     ${dotPlot()}
     <p class="small">${none.length ? 'No licensed regime: ' + none.map(x => `<a href="#pair-${hs(slug)}--${hs(x.slug)}">${esc(x.c.code)}</a>`).join(', ') + '.' : ''}
       ${lic.length - b.length ? ` Barrier not computable: ${lic.filter(x => x.r.b == null).map(x => esc(x.c.code)).join(', ')}.` : ''}</p>
@@ -410,8 +419,8 @@ async function renderPair(pSlug, cSlug) {
     <label class="ctl"><span>Same jurisdiction, profession</span><select id="j-p">${S.profs.map(x => `<option value="${x.slug}"${x.slug === pSlug ? ' selected' : ''}>${esc(x.short)}</option>`).join('')}</select></label></div>`;
   const head = `<p class="crumbs"><a href="#overview">Overview</a> / <a href="#prof-${hs(pSlug)}">${esc(p.short)}</a> / <a href="#ctry-${hs(cSlug)}">${esc(c.name)}</a></p>
     <h2>${esc(p.name)} — ${esc(c.name)}</h2>
-    <p class="lede">${esc(M.s.val(rec))}${LICd(rec) ? ` · entry barrier ${esc(M.b.val(rec))}${rec.bk ? ` (median of ${rec.bk} track${rec.bk > 1 ? 's' : ''} of licensed regimes)` : ''}` : ''}.
-      ${o.regimes.length} regime${o.regimes.length > 1 ? 's' : ''} recorded.</p>${jump}
+    <p class="lede">${esc(M.s.val(rec))}${LICd(rec) ? ` · entry barrier ${esc(M.b.val(rec))}` : ''}.
+      ${o.regimes.length} regime${o.regimes.length > 1 ? 's' : ''} recorded.</p>${LICd(rec) ? barrierNote(rec) : ''}${jump}
     <dl class="kv">${kv('Legal basis', val(o.legal_basis, a => a.map(x => hl(x)).join('<br>')), true)}
       ${o.neighboring_occupations?.length ? kv('Boundary occupations (excluded)', esc(o.neighboring_occupations.join(' · ')), true) : ''}
       ${o.notes ? kv('Notes', hl(o.notes), true) : ''}</dl>
@@ -438,12 +447,14 @@ async function renderPair(pSlug, cSlug) {
       ${kv('Legal basis', val(r.legal_basis, x => hl(x)), true)}
       ${r.notes ? kv('Notes', hl(r.notes), true) : ''}</dl>
       <h3>Qualification tracks (${tracks.length})</h3>
-      ${tracks.length ? `<div class="scroll"><table><thead><tr><th>Track</th><th>Education</th><th>Field</th><th>Practice</th><th>Exam</th><th>Course</th><th>Exam fee</th><th>Cost (y)</th></tr></thead><tbody>
-      ${tracks.map(t => `<tr><td>${hl(t.track_name)}${t.notes ? `<span class="small">${hl(t.notes)}</span>` : ''}</td>
+      ${tracks.length ? `<div class="scroll"><table><thead><tr><th>Track</th><th>Education</th><th>Field</th><th>Practice</th><th>Exam</th><th>Course</th><th>Exam fee</th><th>Open to a newcomer</th><th>Years</th></tr></thead><tbody>
+      ${tracks.map(t => `<tr class="${t._m ? 'best' : t._o === 'closed' ? 'shut' : ''}"><td>${hl(t.track_name)}${t.notes ? `<span class="small">${hl(t.notes)}</span>` : ''}</td>
         <td>${val(EDU_FULL[t.education_level])}</td><td>${t.education_field_prescribed ? hl(t.education_field || 'prescribed') : '<span class="small">any</span>'}</td>
         <td class="num">${val(t.practice_years, x => x + ' y')}</td><td>${t.professional_exam_required ? 'Yes' + (t.exam_description ? `<span class="small">${hl(t.exam_description)}</span>` : '') : t.professional_exam_required === false ? 'No' : '–'}</td>
-        <td class="num">${val(eur(t.course_cost_eur))}</td><td class="num">${val(eur(t.exam_cost_eur))}</td><td class="num">${val(t._y, fmtY)}</td></tr>`).join('')}
-      </tbody></table></div>` : '<p class="small">No qualification track recorded for this regime.</p>'}
+        <td class="num">${val(eur(t.course_cost_eur))}</td><td class="num">${val(eur(t.exam_cost_eur))}</td>
+        <td>${t._o ? esc(OPEN_LABEL[t._o]) + (t._pre ? `<span class="small">requires ${esc(o.regimes.find(x => x.slug === t._pre)?.name || t._pre)}</span>` : '') + `<span class="small">${esc(t._why)}</span>` : '<span class="small">–</span>'}</td>
+        <td class="num">${val(t._y, fmtY)}</td></tr>`).join('')}
+      </tbody></table></div>${tracks.some(t => t._o) ? `<p class="small">Highlighted: the shortest route open to a newcomer, which sets this regime's barrier. Years for a route that requires another licence include the shortest route to that licence (education counted once).</p>` : ''}` : '<p class="small">No qualification track recorded for this regime.</p>'}
       <h3>Reserved activities (${acts.length})</h3>
       ${acts.length ? `<div class="scroll"><table><thead><tr><th>Activity</th><th>Threshold</th><th>Constraint</th><th>Specialisation</th><th>Legal basis</th></tr></thead><tbody>
       ${acts.map(a => `<tr><td>${hl(a.activity)}</td><td>${val(a.threshold, x => hl(x))}</td><td>${val(a.constraint, x => hl(x))}</td><td>${val(a.regulated_specialization, x => hl(x))}</td><td>${val(a.legal_basis, x => hl(x))}</td></tr>`).join('')}
@@ -539,6 +550,7 @@ addEventListener('hashchange', route);
   const m = S.meta;
   $('#figs').hidden = true;  // the line under the heading only shows loading progress and errors
   $('#a-run').textContent = m.run; $('#a-model').textContent = m.model;
+  $('#a-bmodel').textContent = m.barrier_model; $('#a-bdate').textContent = m.barrier_labelled;
   $('#a-counts').textContent = `${m.n_pairs} pairs, ${m.n_regimes} regimes, ${m.n_tracks} qualification tracks, ${m.n_activities} reserved activities. Explorer built ${m.built}.`;
   $('#metric').innerHTML = Object.entries(M).map(([k, x]) => `<option value="${k}">${esc(x.label)}</option>`).join('');
   const copts = S.ctrys.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.slug}">${esc(c.name)}</option>`).join('');
