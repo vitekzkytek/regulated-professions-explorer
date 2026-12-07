@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Regulated professions explorer</title>
+<title>Occupational entry regulation explorer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&display=swap">
@@ -12,7 +12,7 @@
 <body>
 <header class="top">
   <div class="wrap">
-    <h1><a href="#overview">Entry regulation of 53 professions in 48 jurisdictions</a></h1>
+    <h1><a href="#overview">Occupational entry regulation in 48 jurisdictions</a></h1>
     <p class="figs" id="figs">Loading the dataset…</p>
     <nav class="bar">
       <a href="#overview" id="nav-overview">Overview</a>
@@ -56,6 +56,8 @@
       The jurisdictions are the OECD members, the five EU members outside the OECD, and six US states standing in for the United States.
       For every pair, an LLM research agent searched the web for the legal requirements to enter the profession. It wrote a research report with sources,
       and a second step extracted the findings into a fixed schema. The run took place on <span id="a-run"></span> with the model <code id="a-model"></code>.</p>
+    <p>The subject is known as <i>regulated professions</i> in the EU and as <i>occupational licensing</i> in the United States.
+      The dataset covers both under one schema, and it records registration, voluntary certification and unregulated ways of practising alongside licences.</p>
 
     <h3>How a record is structured</h3>
     <dl class="defs">
