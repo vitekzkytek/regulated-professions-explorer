@@ -536,9 +536,8 @@ addEventListener('hashchange', route);
     S = await getJSON('data/summary.json', n => { $('#figs').textContent = `Loading the dataset… ${mb(n)}`; });
   } catch (err) { $('#figs').textContent = 'Could not load the dataset: ' + err.message; return; }
   S.pairs.forEach((r, i) => { r._p = i / S.ctrys.length | 0; });
-  const m = S.meta, lic = S.pairs.filter(LICd), bs = lic.filter(r => r.b != null).map(r => r.b);
-  $('#figs').innerHTML = `<b>${m.n_pairs.toLocaleString('en')}</b> profession × jurisdiction pairs · <b>${m.n_regimes.toLocaleString('en')}</b> regimes ·
-    a licensed regime in <b>${pct(lic.length, S.pairs.length)}</b> of pairs · median entry barrier <b>${fmtY(median(bs))}</b>`;
+  const m = S.meta;
+  $('#figs').hidden = true;  // the line under the heading only shows loading progress and errors
   $('#a-run').textContent = m.run; $('#a-model').textContent = m.model;
   $('#a-counts').textContent = `${m.n_pairs} pairs, ${m.n_regimes} regimes, ${m.n_tracks} qualification tracks, ${m.n_activities} reserved activities. Explorer built ${m.built}.`;
   $('#metric').innerHTML = Object.entries(M).map(([k, x]) => `<option value="${k}">${esc(x.label)}</option>`).join('');
