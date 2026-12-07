@@ -1,7 +1,7 @@
 /* VOICE   work: a dataset companion, read like a statistical office's online annex
    IDEA    the paper's own heat-map figures, made explorable: same blue scale, same grid
    PICTURE the 53 × 48 matrix, full width under a modest title
-   COLOUR  white / near-black ground, the figures' blue ramp, warm orange only for "stricter"
+   COLOUR  white / near-black ground, the figures' blue ramp, warm orange only for the highlighted jurisdiction
    TYPE    Inter Tight for titles, Inter for text and tables
    LAYOUT  title + figures + toolbar on top, matrix below; slices and details as one wide column */
 :root{color-scheme:light dark;
@@ -11,8 +11,7 @@
   --c0:light-dark(#d6e6f9,#1c3453);--c1:light-dark(#9fc5f1,#1f4f8c);--c2:light-dark(#5b97e2,#2f6fc4);
   --c3:light-dark(#2465c0,#5e9be4);--c4:light-dark(#0e3d7e,#a8cdf5);
   --nl:light-dark(#efeee9,#24272c);--hatch:light-dark(#c4c8ce,#454b54);
-  --dp2:light-dark(#b8461b,#f08a5d);--dp1:light-dark(#efa77c,#a65532);--d0:light-dark(#dcdad4,#3a3e45);
-  --dm1:light-dark(#9fc5f1,#2a5a96);--dm2:light-dark(#2465c0,#7fb3ee);
+  --hi:light-dark(#f06a26,#f4823f);
   --mark:light-dark(#ffe08a,#7a5b00);--hit:light-dark(#e2501a,#ff8a5c);
   --f:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--fd:"Inter Tight","Inter",system-ui,sans-serif;
   --cw:20px;--ch:18px}
@@ -43,8 +42,6 @@ button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid va
 button:hover{border-color:var(--ink3)}
 .controls{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end;padding:16px 0 10px}
 .controls select{font-size:14px;min-height:34px;padding:5px 8px}
-.refbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px;color:var(--ink2);margin:0 0 10px;padding:8px 10px;border:1px solid var(--line2);border-radius:8px}
-.refbar select{font-size:14px;min-height:34px;padding:5px 8px}
 .ctl{display:flex;flex-direction:column;gap:3px}
 .ctl>span{font-size:13px;color:var(--ink3)}
 .legend{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-start;font-size:13px;color:var(--ink2);margin:4px 0 2px;min-height:34px}
@@ -80,8 +77,30 @@ button:hover{border-color:var(--ink3)}
 .tick:last-child{transform:translateX(-100%)}.tick:last-child::before{left:auto;right:0}
 .gu{font-size:12px;color:var(--ink3)}
 .na{background:repeating-linear-gradient(135deg,var(--hatch) 0 2px,transparent 2px 5px),var(--nl)}
-.dp2{background:var(--dp2)}.dp1{background:var(--dp1)}.d0{background:var(--d0)}.dm1{background:var(--dm1)}.dm2{background:var(--dm2)}
-.ref{background:var(--ink)}
+
+/* barrier comparison */
+.bfig{padding-bottom:6px}
+#bnote{margin:10px 0 48px}
+.bfig svg{display:block;font:13px var(--f)}
+.bfig text{fill:var(--ink2)}
+.bfig .rl{fill:var(--ink)}
+.bfig a:hover .rl{fill:var(--accent)}
+.bfig .ax{font-size:12px}
+.bfig .hd{font-size:12px;fill:var(--ink3)}
+.bfig .num{font-size:12px;font-variant-numeric:tabular-nums}
+.bfig .num.up{fill:var(--hi);font-weight:600}
+.bfig .num.down{fill:var(--accent)}
+.bfig .num.mute{fill:var(--ink3)}
+.bfig .grid{stroke:var(--line)}
+.bfig .band{fill:transparent}
+.bfig .brow:hover .band{fill:var(--panel)}
+.bd{fill:var(--ink3);fill-opacity:.45;cursor:pointer;transition:fill-opacity .12s}
+.bd.hi{fill:var(--hi);fill-opacity:1;stroke:var(--bg);stroke-width:1.5}
+.med{stroke:var(--ink);stroke-width:3}
+.cfocus .bd:not(.on){fill-opacity:.15}
+.cfocus .bd.on{fill:var(--ink);fill-opacity:1;r:5}
+.cfocus .bd.hi.on{fill:var(--hi);r:6}
+.legend svg{flex:none}
 
 #tip{position:fixed;z-index:20;max-width:380px;background:var(--bg);color:var(--ink);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgb(0 0 0/.14);pointer-events:none}
 #tip b{font-weight:600}

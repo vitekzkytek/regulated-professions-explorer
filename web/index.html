@@ -16,6 +16,7 @@
     <p class="figs" id="figs">Loading the dataset…</p>
     <nav class="bar">
       <a href="#overview" id="nav-overview">Overview</a>
+      <a href="#barriers" id="nav-barriers">Barrier comparison</a>
       <a href="#about" id="nav-about">About the data</a>
       <label class="search"><span class="vh">Search the dataset</span>
         <input type="search" id="q" placeholder="Search activities, tracks, regimes" autocomplete="off" spellcheck="false">
@@ -40,11 +41,27 @@
       </select></label>
       <label class="ctl"><span>Highlight</span><select id="hl"></select></label>
     </div>
-    <div class="refbar" id="ref-wrap" hidden><label for="ref">Compare every cell with the same profession in</label><select id="ref"></select></div>
     <div class="legend" id="legend"></div>
     <p class="hint" id="hint"></p>
     <div class="scroll" id="mwrap"><div class="matrix" id="matrix"></div></div>
     <div id="results"></div>
+  </section>
+
+  <section id="v-barriers" hidden>
+    <div class="controls">
+      <label class="ctl"><span>Highlight jurisdiction</span><select id="bref"></select></label>
+      <label class="ctl"><span>Jurisdictions</span><select id="bcols">
+        <option value="all">All 48</option><option value="eu">EU 27</option>
+        <option value="oecd">OECD (US as six states)</option><option value="us">US states</option>
+      </select></label>
+      <label class="ctl"><span>Order professions</span><select id="bsort">
+        <option value="med">By median barrier</option><option value="diff">By highlighted minus median</option><option value="az">A–Z</option>
+      </select></label>
+    </div>
+    <div class="legend" id="blegend"></div>
+    <p class="hint" id="bhint"></p>
+    <div class="scroll"><div class="bfig" id="bfig"></div></div>
+    <p class="small" id="bnote"></p>
   </section>
 
   <section id="v-slice" hidden></section>
@@ -79,7 +96,7 @@
         <b>Licensed and unregulated regimes</b>: part of the work needs a licence, and another part can be done freely; voluntary certification counts as free.
         <b>Registration or certification, no licence</b> and <b>unregulated regimes only</b> complete the scale.
         “Licensed” means a regime of type licence (automatic or discretionary), whatever its tracks and reserved activities.</dd>
-      <dt>Colours</dt><dd>Each measure has its own hue. Continuous measures use a continuous scale: the barrier and the comparison on a square-root axis, because most values sit near zero,
+      <dt>Colours</dt><dd>Each measure has its own hue. Continuous measures use a continuous scale: the barrier on a square-root axis, because most values sit near zero,
         and the number of licensed regimes on a linear one. The regulation status uses dark and light blue for the two licensed mixes and orange for registration or certification without a licence. An outlined empty cell means the pair has no licensed regime;
         a hatched cell means the value cannot be computed from the record.</dd>
       <dt>Entry barrier</dt><dd>Years a model candidate needs to obtain a licence: an adult with general upper-secondary education and no field-specific education, practice or licence.
@@ -98,8 +115,10 @@
         (school final exams that are part of the education do not count).</dd>
       <dt>Any chamber membership, any protected title</dt><dd>Whether at least one licensed regime of the pair requires membership of a professional chamber,
         and whether at least one regime of any type protects the professional title.</dd>
-      <dt>Entry barrier vs a reference jurisdiction</dt><dd>“Stricter tier” or “looser tier” means one side has a licensed regime and the other only a registration
-        or nothing (or one has a registration and the other nothing). When both have a licensed regime, the colour shows the difference in entry barrier, in years.</dd>
+      <dt>Barrier comparison</dt><dd>One row per profession, one dot per jurisdiction with a licensed regime and a computable barrier.
+        The black tick is the median over those jurisdictions (within the jurisdiction group chosen), and the right-hand column counts the jurisdictions with a licensed regime.
+        A highlighted jurisdiction is drawn in orange, with its difference from the median; “no licence” means it has no licensed regime for the profession.
+        Professions are ordered by the median, or by how far the highlighted jurisdiction sits above it.</dd>
     </dl>
 
     <h3>Caveats</h3>

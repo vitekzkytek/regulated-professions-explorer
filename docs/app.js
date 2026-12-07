@@ -24,7 +24,8 @@ const OTHER = {criminal_record_check: 'Criminal record check', health_certificat
 let S = null;                       // summary.json
 const cache = {prof: {}, rep: {}};
 let SEARCH = null, searchLoading = null;
-const st = {metric: 's', cols: 'all', rowsort: 'metric', colsort: 'metric', ref: '', hl: '', q: '', hits: null, regime: 0, sort: 'barrier'};
+const st = {metric: 's', cols: 'all', rowsort: 'metric', colsort: 'metric', hl: '', bref: '', bcols: 'all', bsort: 'med', q: '', hits: null, regime: 0, sort: 'barrier'};
+const SAVED = ['metric', 'cols', 'rowsort', 'colsort', 'hl', 'bref', 'bcols', 'bsort'];   // remembered between visits
 
 async function getJSON(url, onProgress) {
   const r = await fetch(url);
@@ -83,12 +84,6 @@ const sqt = (v, max) => Math.sqrt(Math.max(0, Math.min(v, max)) / max);
 const cont = (h, v, max) => ramp(h, T0 + (1 - T0) * sqt(v, max));
 const contLin = (h, v, lo, hi) => ramp(h, T0 + (1 - T0) * Math.max(0, Math.min(1, (v - lo) / (hi - lo))));
 const ord = (h, i, n) => ramp(h, 0.3 + 0.7 * i / (n - 1));                 // light end clears 2:1 on the surface
-const MID = () => isDark() ? '#3a3c40' : '#e3e3e1';
-const divc = v => {                                                // v in [-1, 1]
-  // ends at the saturated middle of each ramp, so the poles read as red and blue in both themes (not as pale tints in dark mode)
-  const end = v > 0 ? RAMP.red[isDark() ? 'dark' : 'light'][1] : RAMP.blue[isDark() ? 'dark' : 'light'][1];
-  return mix(MID(), end, Math.min(1, Math.abs(v)));
-};
 // legend pieces
 const sw = (bg, label, cls = '') => `<span class="k"><span class="sw ${cls}"${bg ? ` style="background:${bg}"` : ''}></span>${esc(label)}</span>`;
 function grad(colorAt, max, ticks, unit, lo = 0, linear = false) {
@@ -139,49 +134,13 @@ const M = {
       val: r => { const n = nLic(r); return n + (n === 1 ? ' licensed regime' : ' licensed regimes'); },
       legend: () => grad(v => contLin('teal', v, 1, 7), 7, [1, 2, 3, 4, 5, 6, 7], 'licensed regimes', 1, true) + sw(null, 'None', 'nl'),
       sum: rs => (rs.reduce((a, r) => a + nLic(r), 0) / (rs.length || 1)).toFixed(1), sumLabel: 'mean number of licensed regimes'},
-  cmp: {label: 'Entry barrier vs a reference jurisdiction', col: r => cmpCol(r), num: r => { const c = cmp(r); return c.k === 'd' ? c.v : c.k === 't' ? 20 * c.v : null; },
-      val: r => cmpVal(r),
-      legend: () => grad(v => divc(Math.sign(v) * Math.sqrt(Math.abs(v) / 6) * 0.75), 6, [-6, -3, 0, 3, 6], 'years vs reference', -6)
-        + sw(divc(-1), 'Looser tier') + sw(divc(1), 'Stricter tier') + sw(null, 'Barrier not comparable', 'na') + sw(null, 'Reference', 'ref'),
-      sum: rs => { const c = rs.map(cmp); return c.filter(x => x.v > 0.25).length + '↑ ' + c.filter(x => x.v < -0.25).length + '↓'; },
-      sumLabel: 'stricter ↑ / looser ↓ than the reference'},
 };
-// comparison: tier = licence / registration-or-certification / nothing; within licence, barrier difference in years
-const tier = r => r.s >= 2 ? 2 : r.s;
-function refRec(r) { const ci = S.ctrys.findIndex(c => c.slug === st.ref); return ci < 0 ? null : S.pairs[r._p * S.ctrys.length + ci]; }
-function cmp(r) {
-  const q = refRec(r); if (!q) return {k: 'none', v: 0};
-  if (q === r) return {k: 'ref', v: 0};
-  if (tier(r) !== tier(q)) return {k: 't', v: tier(r) > tier(q) ? 1 : -1};
-  if (tier(r) !== 2) return {k: 'd', v: 0};
-  if (r.b == null || q.b == null) return {k: 'na', v: 0};
-  return {k: 'd', v: r.b - q.b};
-}
-function cmpCol(r) {
-  const c = cmp(r);
-  if (c.k === 'ref') return {cls: 'ref'};
-  if (c.k === 'none') return NOLIC;
-  if (c.k === 'na') return NOTC;
-  if (c.k === 't') return {bg: divc(c.v)};
-  if (Math.abs(c.v) <= 0.25) return {bg: MID()};                    // 'about the same', as the tooltip says
-  return {bg: divc(Math.sign(c.v) * Math.sqrt(Math.min(Math.abs(c.v), 6) / 6) * 0.75)};
-}
-function cmpVal(r) {
-  if (!st.ref) return 'Choose a reference jurisdiction';
-  const c = cmp(r), q = refRec(r), rn = S.ctrys.find(x => x.slug === st.ref).name;
-  if (c.k === 'ref') return 'Reference jurisdiction';
-  const qs = LICd(q) ? (q.b == null ? 'licensed, barrier not computable' : 'barrier ' + fmtY(q.b)) : STATUS[q.s].toLowerCase();
-  if (c.k === 'na') return 'Barrier not comparable with ' + rn + ' (' + qs + ')';
-  if (c.k === 't') return (c.v > 0 ? 'Stricter tier than ' : 'Looser tier than ') + rn + ' (' + qs + ')';
-  if (Math.abs(c.v) <= 0.25) return 'About the same as ' + rn + ' (' + qs + ')';
-  return (c.v > 0 ? '+' : '−') + fmtY(Math.abs(c.v)) + ' vs ' + rn + ' (' + qs + ')';
-}
 const numOf = r => M[st.metric].num(r);
 
 // ---------- overview ----------
-function visibleCols() {
-  const f = {all: () => true, eu: c => c.eu, oecd: c => c.oecd, us: c => c.us}[st.cols];
-  return S.ctrys.map((c, i) => ({...c, i})).filter(f);
+const COLS = {all: () => true, eu: c => c.eu, oecd: c => c.oecd, us: c => c.us};
+function visibleCols(k = st.cols) {
+  return S.ctrys.map((c, i) => ({...c, i})).filter(COLS[k] || COLS.all);
 }
 function orderRows(cols) {
   const rows = S.profs.map((p, i) => ({...p, i}));
@@ -199,13 +158,8 @@ function orderCols(cols) {
 }
 function renderOverview() {
   const m = M[st.metric];
-  $('#ref-wrap').hidden = st.metric !== 'cmp';
   $('#legend').innerHTML = m.legend();
-  const refName = S.ctrys.find(c => c.slug === st.ref)?.name;
-  $('#hint').textContent = st.metric === 'cmp' ? (!refName ? 'Pick a jurisdiction above: every cell will compare its entry barrier with the same profession there.'
-    : `Difference in entry barrier (years) from ${refName}: red higher, blue lower, grey within ±0.25 years. `
-      + `Full-strength red or blue: a different tier, a licence on one side and only a registration or nothing on the other.`)
-    : `Right-hand column and bottom row: ${m.sumLabel}. Hover a cell for a summary, click it for the full record; click a name to see one profession or one jurisdiction.`;
+  $('#hint').textContent = `Right-hand column and bottom row: ${m.sumLabel}. Hover a cell for a summary, click it for the full record; click a name to see one profession or one jurisdiction.`;
   const cols = orderCols(visibleCols()), rows = orderRows(cols), NC = S.ctrys.length;
   const mx = $('#matrix');
   mx.style.setProperty('--nc', cols.length);
@@ -305,6 +259,110 @@ function renderResults() {
   el.innerHTML = `<h3>“${esc(st.q)}”: ${total} match${total === 1 ? '' : 'es'} in ${st.hits.size} pair${st.hits.size === 1 ? '' : 's'}</h3>` +
     (total ? groups.join('') : '<p class="small">No regime, track, specialisation or reserved activity contains these words. The records are in English; try an English term or the original legal term.</p>');
 }
+
+// ---------- barrier comparison ----------
+// One row per profession: a dot per jurisdiction with a licensed regime and a computable barrier, a tick at their
+// median, an optional highlighted jurisdiction. Rows, median and counts follow the jurisdiction group picked.
+const NEAR = 0.25;                                                 // |difference| at or below this counts as 'about the median'
+let B = null;                                                      // rows of the last render, for the tooltip
+const fmtD = d => (d > 0 ? '+' : d < 0 ? '−' : '') + fmtY(Math.abs(d));
+function barrierRows() {
+  const NC = S.ctrys.length, cols = visibleCols(st.bcols);
+  const hi = cols.find(c => c.slug === st.bref)?.i ?? -1;
+  const rows = S.profs.map((p, pi) => {
+    const pts = []; let nlic = 0;
+    for (const c of cols) {
+      const idx = pi * NC + c.i, r = S.pairs[idx];
+      if (!LICd(r)) continue;
+      nlic++;
+      if (r.b != null) pts.push({idx, ci: c.i, b: r.b});
+    }
+    const med = median(pts.map(x => x.b)), h = hi >= 0 ? S.pairs[pi * NC + hi] : null;
+    const d = h && LICd(h) && h.b != null && med != null ? h.b - med : null;
+    return {p, pi, pts, nlic, med, h, d};
+  });
+  const shown = rows.filter(r => r.pts.length), empty = rows.filter(r => !r.pts.length);
+  const k = st.bsort === 'diff' && hi < 0 ? 'med' : st.bsort;
+  shown.sort((a, b) => k === 'az' ? a.p.short.localeCompare(b.p.short)
+    : k === 'diff' ? ((b.d ?? -1e9) - (a.d ?? -1e9)) || (b.med - a.med)
+    : (b.med - a.med) || a.p.short.localeCompare(b.p.short));
+  return {rows: shown, empty, hi, cols};
+}
+function renderBarriers() {
+  B = barrierRows();
+  const hc = B.hi >= 0 ? S.ctrys[B.hi] : null, picked = S.ctrys.find(c => c.slug === st.bref);
+  $('#blegend').innerHTML = `<span class="k"><svg width="12" height="12"><circle cx="6" cy="6" r="4" class="bd"/></svg>Jurisdiction</span>`
+    + (hc ? `<span class="k"><svg width="14" height="14"><circle cx="7" cy="7" r="6" class="bd hi"/></svg>${esc(hc.name)}</span>` : '')
+    + `<span class="k"><svg width="6" height="16"><line x1="3" x2="3" y1="1" y2="15" class="med"/></svg>Median of licensing jurisdictions</span>`;
+  let hint = 'Years to a licence for a newcomer with general upper-secondary education and no field-specific education, practice or licence '
+    + '(median over the profession’s licensed regimes). Hover a dot to see the jurisdiction across all professions; click it for the record.';
+  if (picked && !hc) hint += ` ${picked.name} is not in the jurisdiction group chosen.`;
+  $('#bhint').textContent = hint;
+  if (hc) {
+    const ds = B.rows.map(r => r.d).filter(d => d != null);
+    const above = ds.filter(d => d > NEAR).length, below = ds.filter(d => d < -NEAR).length;
+    const nolic = B.rows.filter(r => !LICd(r.h)).length + B.empty.filter(r => !LICd(r.h)).length;
+    const nc = B.rows.filter(r => LICd(r.h) && r.h.b == null).length;
+    $('#bnote').innerHTML = `<b>${esc(hc.name)}</b>: above the median in <b>${above}</b> professions, within ±${NEAR} years in <b>${ds.length - above - below}</b>, below in <b>${below}</b>; `
+      + `no licensed regime in ${nolic}${nc ? `, barrier not computable in ${nc}` : ''}.`
+      + (B.empty.length ? `<br>` : '');
+  } else $('#bnote').innerHTML = '';
+  if (B.empty.length) $('#bnote').innerHTML += `No computable barrier in the jurisdictions chosen: ${B.empty.map(r => `<a href="#prof-${hs(r.p.slug)}">${esc(r.p.short)}</a>`).join(', ')}.`;
+  drawBarriers();
+}
+function drawBarriers() {
+  const box = $('#bfig'); if (!box || !B) return;
+  const W = Math.max(640, box.parentElement.clientWidth), RH = 24, TOP = 44, BOT = 46;
+  const LW = W < 900 ? 190 : 230, NW = 84, DW = B.hi >= 0 ? 84 : 0;
+  const x0 = LW + 10, x1 = W - NW - DW - 14, H = TOP + RH * B.rows.length + BOT;
+  const all = B.rows.flatMap(r => r.pts.map(x => x.b));
+  const max = Math.min(16, Math.max(6, Math.ceil(Math.max(0, ...all))));
+  const X = v => x0 + (x1 - x0) * Math.min(v, max) / max, step = (x1 - x0) / max < 34 ? 2 : 1;
+  let g = '';
+  for (let v = 0; v <= max; v += step) g += `<line class="grid" x1="${X(v)}" x2="${X(v)}" y1="${TOP - 6}" y2="${H - BOT + 4}"/><text class="ax" x="${X(v)}" y="${H - BOT + 20}" text-anchor="middle">${v}</text>`;
+  g += `<text class="ax" x="${(x0 + x1) / 2}" y="${H - 8}" text-anchor="middle">Years to a licence for a newcomer (median over the profession’s licensed regimes)</text>`;
+  const hd = (x, a, b) => `<text class="hd" x="${x}" y="${TOP - 24}" text-anchor="end">${a}<tspan x="${x}" dy="13">${b}</tspan></text>`;
+  g += hd(W - DW - 6, 'Licensing', 'jurisdictions');
+  if (DW) g += hd(W - 6, S.ctrys[B.hi].code, 'vs median');
+  B.rows.forEach((r, ri) => {
+    const cy = TOP + RH * ri + RH / 2;
+    g += `<g class="brow" data-r="${ri}"><rect class="band" x="0" y="${cy - RH / 2}" width="${W}" height="${RH}"/>`;
+    g += `<a href="#prof-${hs(r.p.slug)}"><text class="rl" x="${LW}" y="${cy + 4}" text-anchor="end"><title>${esc(r.p.name)}</title>${esc(r.p.short)}</text></a>`;
+    for (const x of r.pts) {
+      if (x.ci === B.hi) continue;
+      const jy = ((x.ci * 0.6180339887) % 1 - 0.5) * (RH - 10);    // fixed vertical spread per jurisdiction, so a jurisdiction sits at the same height in every row
+      g += x.b > max ? `<path class="bd" data-i="${x.idx}" data-c="${x.ci}" d="M${X(max) - 3},${cy + jy - 4}l7,4l-7,4z"/>`
+        : `<circle class="bd" data-i="${x.idx}" data-c="${x.ci}" cx="${X(x.b).toFixed(1)}" cy="${(cy + jy).toFixed(1)}" r="3.5"/>`;
+    }
+    g += `<line class="med" x1="${X(r.med)}" x2="${X(r.med)}" y1="${cy - 9}" y2="${cy + 9}"/>`;
+    const h = r.pts.find(x => x.ci === B.hi);
+    if (h) g += `<circle class="bd hi" data-i="${h.idx}" data-c="${h.ci}" cx="${X(h.b).toFixed(1)}" cy="${cy}" r="6"/>`;
+    g += `<text class="num" x="${W - DW - 6}" y="${cy + 4}" text-anchor="end">${r.nlic}</text>`;
+    if (DW) {
+      const t = r.d != null ? fmtD(Math.round(r.d * 100) / 100) : LICd(r.h) ? 'not comp.' : 'no licence';
+      const cls = r.d == null ? 'num mute' : r.d > NEAR ? 'num up' : r.d < -NEAR ? 'num down' : 'num';
+      g += `<text class="${cls}" x="${W - 6}" y="${cy + 4}" text-anchor="end">${t}</text>`;
+    }
+    g += '</g>';
+  });
+  box.style.width = W + 'px';
+  box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Entry barrier by profession and jurisdiction">${g}</svg>`;
+}
+function showBarrierTip(e, el) {
+  const idx = +el.dataset.i, NC = S.ctrys.length, r = S.pairs[idx], p = S.profs[idx / NC | 0], c = S.ctrys[idx % NC];
+  const row = B.rows.find(x => x.pi === (idx / NC | 0)), d = r.b - row.med;
+  tip.innerHTML = `<div class="tt">${esc(p.short)} · ${esc(c.name)}</div>
+    <div><b>Entry barrier:</b> ${fmtY(r.b)} <span class="v">(${Math.abs(d) <= NEAR ? 'about the median' : fmtD(Math.round(d * 100) / 100) + ' vs median'} ${fmtY(row.med)})</span></div>
+    ${barrierNote(r)}<div class="v">${esc(STATUS[r.s])}</div>`;
+  tip.hidden = false; moveTip(e);
+}
+function focusCountry(ci) {
+  const svg = $('#bfig svg'); if (!svg) return;
+  svg.classList.toggle('cfocus', ci != null);
+  svg.querySelectorAll('.bd.on').forEach(n => n.classList.remove('on'));
+  if (ci != null) svg.querySelectorAll(`.bd[data-c="${ci}"]`).forEach(n => n.classList.add('on'));
+}
+const bRO = new ResizeObserver(() => { if (S && !$('#v-barriers').hidden) drawBarriers(); });
 
 // ---------- slices ----------
 function chipHTML(pSlug, cSlug, ri, g, occReg, bestTrack) {
@@ -513,9 +571,8 @@ function md(src) {
 
 // ---------- routing ----------
 function show(id) {
-  for (const s of ['overview', 'slice', 'pair', 'about']) $('#v-' + s).hidden = s !== id;
-  $('#nav-overview').toggleAttribute('aria-current', id === 'overview'); if (id === 'overview') $('#nav-overview').setAttribute('aria-current', 'page');
-  $('#nav-about').toggleAttribute('aria-current', id === 'about'); if (id === 'about') $('#nav-about').setAttribute('aria-current', 'page');
+  for (const s of ['overview', 'barriers', 'slice', 'pair', 'about']) $('#v-' + s).hidden = s !== id;
+  for (const s of ['overview', 'barriers', 'about']) { const a = $('#nav-' + s); if (s === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   tip.hidden = true;
 }
 let lastPair = '';
@@ -531,11 +588,14 @@ function route() {
     lastPair = h; show('pair'); renderPair(sh(a), sh(b || '')); scrollTo(0, 0);
   }
   else if (h === 'about') { show('about'); scrollTo(0, 0); }
+  else if (h === 'barriers') { show('barriers'); renderBarriers(); }
   else { show('overview'); renderOverview(); renderResults(); }
 }
 let pendingReg = null;
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-reg]'); if (a) pendingReg = +a.dataset.reg;
+  const dot = e.target.closest('#bfig .bd');
+  if (dot) { const i = +dot.dataset.i, NC = S.ctrys.length; location.hash = `pair-${hs(S.profs[i / NC | 0].slug)}--${hs(S.ctrys[i % NC].slug)}`; return; }
   const cell = e.target.closest('.cell');
   if (cell) { const i = +cell.dataset.i, NC = S.ctrys.length; location.hash = `pair-${hs(S.profs[i / NC | 0].slug)}--${hs(S.ctrys[i % NC].slug)}`; }
 });
@@ -554,16 +614,17 @@ addEventListener('hashchange', route);
   $('#a-counts').textContent = `${m.n_pairs} pairs, ${m.n_regimes} regimes, ${m.n_tracks} qualification tracks, ${m.n_activities} reserved activities. Explorer built ${m.built}.`;
   $('#metric').innerHTML = Object.entries(M).map(([k, x]) => `<option value="${k}">${esc(x.label)}</option>`).join('');
   const copts = S.ctrys.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.slug}">${esc(c.name)}</option>`).join('');
-  $('#ref').innerHTML = '<option value="">Choose…</option>' + copts;
   $('#hl').innerHTML = '<option value="">None</option>' + copts;
-  try { const saved = JSON.parse(localStorage.getItem('rp-explorer') || '{}'); for (const k of ['metric', 'cols', 'rowsort', 'colsort', 'ref', 'hl']) if (saved[k] != null) st[k] = saved[k]; } catch (_) {}
-  if (!M[st.metric]) st.metric = 's';
-  for (const k of ['metric', 'cols', 'rowsort', 'colsort', 'ref', 'hl']) {
+  $('#bref').innerHTML = '<option value="">None</option>' + copts;
+  try { const saved = JSON.parse(localStorage.getItem('rp-explorer') || '{}'); for (const k of SAVED) if (saved[k] != null) st[k] = saved[k]; } catch (_) {}
+  if (!M[st.metric]) st.metric = 's';                               // e.g. the comparison metric, since removed
+  for (const k of SAVED) {
     const el = $('#' + k); el.value = st[k];
+    if (el.value !== st[k]) st[k] = el.value;                        // a saved value the select no longer offers
     el.onchange = () => {
       st[k] = el.value;
-      try { localStorage.setItem('rp-explorer', JSON.stringify({metric: st.metric, cols: st.cols, rowsort: st.rowsort, colsort: st.colsort, ref: st.ref, hl: st.hl})); } catch (_) {}
-      renderOverview();
+      try { localStorage.setItem('rp-explorer', JSON.stringify(Object.fromEntries(SAVED.map(x => [x, st[x]])))); } catch (_) {}
+      if (k[0] === 'b') renderBarriers(); else renderOverview();
     };
   }
   $('#q').addEventListener('input', onQuery);
@@ -572,6 +633,11 @@ addEventListener('hashchange', route);
   mx.addEventListener('mousemove', e => { if (!tip.hidden) moveTip(e); });
   mx.addEventListener('mouseleave', () => { tip.hidden = true; });
   ro.observe($('#mwrap'));
+  const bf = $('#bfig');
+  bf.addEventListener('mouseover', e => { const d = e.target.closest('.bd'); if (d) { showBarrierTip(e, d); focusCountry(d.dataset.c); } });
+  bf.addEventListener('mousemove', e => { if (!tip.hidden) moveTip(e); });
+  bf.addEventListener('mouseout', e => { if (e.target.closest('.bd') && !e.relatedTarget?.closest?.('.bd')) { tip.hidden = true; focusCountry(null); } });
+  bRO.observe(bf.parentElement);
   const repaint = () => { if (!$('#v-overview').hidden) renderOverview(); };
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint);
   new MutationObserver(repaint).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
