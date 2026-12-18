@@ -30,6 +30,16 @@ h1 a{color:inherit;text-decoration:none}
 h2{font:600 clamp(22px,2.4vw,30px)/1.12 var(--fd);letter-spacing:-.015em;margin:18px 0 6px;text-wrap:balance}
 h3{font:600 17px/1.3 var(--fd);margin:22px 0 6px}
 .figs{color:var(--ink2);margin:0 0 12px;font-size:15px}
+.disclose{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin:6px 0 12px;padding:8px 12px;font-size:14px;color:var(--ink);
+  background:light-dark(#fff6dc,#2a2414);border-left:3px solid light-dark(#d9a300,#b88a14);border-radius:0 6px 6px 0;max-width:1100px}
+.disclose>span:first-child{flex:1 1 480px}
+.disclose .links{display:flex;flex-wrap:wrap;gap:4px 16px;font-weight:500}
+.disclose .links a{text-decoration:none;white-space:nowrap}
+.disclose .links a:hover{text-decoration:underline}
+.disclose.small-note{display:block;font-size:13px;color:var(--ink2);max-width:900px}
+.prose .disclose{display:block;font-size:15px;max-width:75ch}
+.val{max-width:640px;margin:8px 0 12px}
+.cite{padding:10px 12px;background:var(--panel);border-radius:6px;font-size:14px;overflow-wrap:anywhere}
 .figs b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .bar{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;padding-bottom:10px}
 .bar>a{text-decoration:none;color:var(--ink2);font-weight:500;padding:10px 0;border-bottom:2px solid transparent}
