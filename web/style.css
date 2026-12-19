@@ -107,6 +107,28 @@ button:hover{border-color:var(--ink3)}
 .cfocus .bd.hi.on{fill:var(--hi);r:6}
 .legend svg{flex:none}
 
+/* qualification tracks */
+.tfig{padding-bottom:6px}
+.tfig svg{display:block;font:12px var(--f)}
+.tfig text{fill:var(--ink2)}
+.tfig .cn{fill:var(--ink);font-weight:600}
+.tfig .rg{font-size:11.5px}
+.tfig .cn.hl,.tfig .rg.hl{fill:var(--ink);font-weight:700}
+.tfig .ax{font-size:11.5px}
+.tfig .axt{font-size:12.5px;font-weight:600;fill:var(--ink3)}
+.tfig .grid{stroke:var(--line)}
+.tfig .sep{stroke:var(--line2)}
+.tfig .sep2{stroke:var(--line)}
+.tfig .band{fill:transparent}
+.tfig .hlb{fill:color-mix(in srgb,var(--hi) 16%,transparent)}
+.tfig a.tr:hover .band{fill:color-mix(in srgb,var(--ink) 7%,transparent)}
+.tfig .ef{fill:var(--c4)}.tfig .ea{fill:var(--c3)}.tfig .pr{fill:var(--c1)}
+.tfig .ex{fill:var(--ink)}
+.tfig .em{font-style:italic;fill:var(--ink3);font-size:11.5px}
+.tfig .ns{font-size:10.5px;fill:var(--ink3)}
+#tnote{margin:10px 0 4px}
+.tnote2{margin:0 0 48px;max-width:900px}
+
 #tip{position:fixed;z-index:20;max-width:380px;background:var(--bg);color:var(--ink);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgb(0 0 0/.14);pointer-events:none}
 #tip b{font-weight:600}
 #tip .tt{font:600 14px/1.3 var(--fd);margin-bottom:4px}

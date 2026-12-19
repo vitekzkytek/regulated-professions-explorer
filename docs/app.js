@@ -24,8 +24,9 @@ const OTHER = {criminal_record_check: 'Criminal record check', health_certificat
 let S = null;                       // summary.json
 const cache = {prof: {}, rep: {}};
 let SEARCH = null, searchLoading = null;
-const st = {metric: 's', cols: 'all', rowsort: 'metric', colsort: 'metric', hl: '', bref: '', bcols: 'all', bsort: 'med', q: '', hits: null, regime: 0, sort: 'barrier'};
-const SAVED = ['metric', 'cols', 'rowsort', 'colsort', 'hl', 'bref', 'bcols', 'bsort'];   // remembered between visits
+const st = {metric: 's', cols: 'all', rowsort: 'metric', colsort: 'metric', hl: '', bref: '', bcols: 'all', bsort: 'med',
+  tprof: 'accounting_and_tax_advisory', tcols: 'all', treg: 'lic', tsort: 'az', thl: '', q: '', hits: null, regime: 0, sort: 'barrier'};
+const SAVED = ['metric', 'cols', 'rowsort', 'colsort', 'hl', 'bref', 'bcols', 'bsort', 'tprof', 'tcols', 'treg', 'tsort', 'thl'];   // remembered between visits
 
 async function getJSON(url, onProgress) {
   const r = await fetch(url);
@@ -364,6 +365,102 @@ function focusCountry(ci) {
 }
 const bRO = new ResizeObserver(() => { if (S && !$('#v-barriers').hidden) drawBarriers(); });
 
+// ---------- qualification tracks ----------
+// The paper's track figure, for any profession: one row per qualification track of a licensed regime, education drawn
+// as the nominal years after compulsory schooling for its level, required practice laid after it, a diamond for an exam.
+const LEVEL = {primary: 0, lower_secondary: 0, upper_secondary_general: 1, upper_secondary_vocational: 1, post_secondary_non_tertiary: 2,
+  short_cycle_tertiary: 2, bachelor: 3, master: 4, doctorate: 5};
+const EDU_YEARS = [0, 4, 6, 7, 9, 12];
+const LICt = t => t === 'la' || t === 'ld';
+const trEdu = t => EDU_YEARS[LEVEL[t.education_level] ?? 0];
+const trLen = t => trEdu(t) + (t.practice_years ?? 0);
+const DIAMOND = '<svg width="12" height="12"><path d="M6 1 L11 6 L6 11 L1 6Z" style="fill:var(--ink)"/></svg>';
+let TR = null, trToken = 0;
+async function renderTracks() {
+  const tok = ++trToken, pi = S.profs.findIndex(p => p.slug === st.tprof), p = S.profs[pi], NC = S.ctrys.length;
+  const hc = S.ctrys.find(c => c.slug === st.thl);
+  $('#tlegend').innerHTML = sw('var(--c4)', 'Education, field prescribed') + sw('var(--c3)', 'Education, any field') + sw('var(--c1)', 'Practice')
+    + `<span class="k">${DIAMOND}Professional exam</span>` + (hc ? sw('color-mix(in srgb,var(--hi) 30%,transparent)', hc.name) : '');
+  if (!TR || TR.p !== p) $('#tfig').innerHTML = `<p class="loading">Loading ${esc(p.short)} records…</p>`;
+  const occ = await loadProf(p.slug);
+  if (tok !== trToken || $('#v-tracks').hidden) return;
+  const groups = [], without = [];
+  for (const c of visibleCols(st.tcols)) {
+    const o = occ[c.slug], rec = S.pairs[pi * NC + c.i];
+    const regs = o.regimes.map((r, ri) => ({r, ri, type: rec.r[ri][1]})).filter(g => st.treg === 'all' || LICt(g.type));
+    if (!regs.length) { without.push(c); continue; }
+    const rows = [];
+    for (const g of regs) {
+      const ts = LICt(g.type) ? g.r.qualification_tracks || [] : [];
+      if (!ts.length) rows.push({c, g, empty: LICt(g.type) ? 'no qualification track recorded' : TYPE[g.type].toLowerCase()});
+      else ts.forEach(t => rows.push({c, g, t}));
+    }
+    const lens = rows.filter(r => r.t).map(r => trLen(r.t));
+    groups.push({c, rows, min: lens.length ? Math.min(...lens) : null});
+  }
+  const az = (a, b) => a.c.name.localeCompare(b.c.name);
+  if (st.tsort === 'az') groups.sort(az);
+  else { const d = st.tsort === 'mindesc' ? -1 : 1; groups.sort((a, b) => (a.min == null) - (b.min == null) || d * (a.min - b.min) || az(a, b)); }
+  TR = {p, groups};
+  let note = without.length ? `No licensed regime: ${without.sort((a, b) => a.name.localeCompare(b.name)).map(c =>
+    `<a href="#pair-${hs(p.slug)}--${hs(c.slug)}">${esc(c.name)}</a>`).join(', ')}.` : '';
+  if (hc && !visibleCols(st.tcols).some(c => c.slug === hc.slug)) note += ` ${esc(hc.name)} is not in the jurisdiction group chosen.`;
+  $('#tnote').innerHTML = note;
+  drawTracks();
+}
+function drawTracks() {
+  const box = $('#tfig'); if (!box || !TR) return;
+  const rows = TR.groups.flatMap(gr => gr.rows.map((r, k) => ({...r, firstC: k === 0, firstR: k === 0 || gr.rows[k - 1].g !== r.g})));
+  if (!rows.length) { box.style.width = ''; box.innerHTML = '<p class="small">No licensed regime in the jurisdictions chosen.</p>'; TR.rows = []; return; }
+  const W = Math.max(720, box.parentElement.clientWidth), ROW = 17, TOP = 46, BOT = 44;
+  const RX = 140, RW = Math.min(330, Math.round(W * 0.27)), X0 = RX + RW + 14, X1 = W - 70;
+  const H = TOP + rows.length * ROW + BOT, YB = H - BOT;
+  const XMAX = Math.min(24, Math.max(8, Math.ceil(Math.max(0, ...rows.filter(r => r.t).map(r => trLen(r.t))))));
+  const X = v => X0 + (X1 - X0) * Math.min(v, XMAX) / XMAX, step = (X1 - X0) / XMAX < 30 ? 2 : 1;
+  const fit = (str, px) => { const n = Math.floor(px / 6.6); return str.length > n ? str.slice(0, n - 1).trimEnd() + '…' : str; };
+  let g = '';
+  for (let v = 0; v <= XMAX; v += step) g += `<line class="grid" x1="${X(v)}" x2="${X(v)}" y1="${TOP - 6}" y2="${YB + 4}"/>`
+    + `<text class="ax" x="${X(v)}" y="${TOP - 12}" text-anchor="middle">${v}</text><text class="ax" x="${X(v)}" y="${YB + 18}" text-anchor="middle">${v}</text>`;
+  const axt = 'Years after compulsory schooling (education at nominal length for its level, then practice)';
+  g += `<text class="axt" x="${(X0 + X1) / 2}" y="14" text-anchor="middle">${axt}</text><text class="axt" x="${(X0 + X1) / 2}" y="${H - 6}" text-anchor="middle">${axt}</text>`;
+  rows.forEach((r, k) => {
+    const y = TOP + k * ROW, cy = y + ROW / 2, hl = r.c.slug === st.thl ? ' hl' : '';
+    if (hl) g += `<rect class="hlb" x="0" y="${y}" width="${W}" height="${ROW}"/>`;
+    if (k && r.firstC) g += `<line class="sep" x1="0" x2="${W}" y1="${y}" y2="${y}"/>`;
+    else if (k && r.firstR) g += `<line class="sep2" x1="${RX}" x2="${W}" y1="${y}" y2="${y}"/>`;
+    g += `<a class="tr" href="#pair-${hs(TR.p.slug)}--${hs(r.c.slug)}" data-reg="${r.g.ri}" data-k="${k}"><rect class="band" x="0" y="${y}" width="${W}" height="${ROW}"/>`;
+    if (r.firstC) g += `<text class="cn${hl}" x="4" y="${y + 12.5}">${esc(fit(r.c.name, RX - 10))}</text>`;
+    if (r.firstR) g += `<text class="rg${hl}" x="${RX}" y="${y + 12.5}">${esc(fit(r.g.r.name || '', RW))}</text>`;
+    if (r.empty) g += `<text class="em" x="${X0}" y="${y + 12.5}">${esc(r.empty)}</text>`;
+    else {
+      const t = r.t, e = trEdu(t), pr = t.practice_years;
+      let end = X(0);
+      if (e) { g += `<rect class="${t.education_field_prescribed ? 'ef' : 'ea'}" x="${X(0)}" y="${cy - 4}" width="${X(e) - X(0)}" height="8" rx="2"/>`; end = X(e); }
+      if (pr) { const x = e ? end + 2 : end; g += `<rect class="pr" x="${x}" y="${cy - 4}" width="${Math.max(1.5, X(e + pr) - x)}" height="8" rx="2"/>`; end = Math.max(x + 1.5, X(e + pr)); }
+      if (!e && !pr) g += `<rect class="pr" x="${X(0) - 1}" y="${cy - 4}" width="2.5" height="8" rx="1"/>`;
+      if (e + (pr ?? 0) > XMAX) { g += `<text class="ns" x="${end + 4}" y="${y + 12}">›</text>`; end += 8; }
+      if (pr == null) { g += `<text class="ns" x="${end + 5}" y="${y + 12}">practice n/s</text>`; end += 70; }
+      if (t.professional_exam_required) g += `<path class="ex" d="M${end + 7} ${cy - 5} l5 5 l-5 5 l-5 -5Z"/>`;
+    }
+    g += '</a>';
+  });
+  TR.rows = rows;
+  box.style.width = W + 'px';
+  box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Qualification tracks of ${esc(TR.p.short)} by jurisdiction">${g}</svg>`;
+}
+function showTrackTip(e, r) {
+  const head = `<div class="tt">${esc(r.c.name)} · ${esc(r.g.r.name || '')}</div><div class="v">${esc(TYPE[r.g.type])}</div>`;
+  if (r.empty) { tip.innerHTML = head + `<div>${esc(r.empty[0].toUpperCase() + r.empty.slice(1))}</div>`; tip.hidden = false; moveTip(e); return; }
+  const t = r.t, ex = t.professional_exam_required;
+  tip.innerHTML = head + `<div style="margin-top:4px"><b>${esc(t.track_name)}</b></div>
+    <div><b>Education:</b> ${esc(EDU_FULL[t.education_level] || 'none recorded')}${t.education_level ? (t.education_field_prescribed ? ' · ' + esc(t.education_field || 'field prescribed') : ' · any field') : ''}</div>
+    <div><b>Practice:</b> ${t.practice_years != null ? esc(t.practice_years) + ' y' : 'not stated'}</div>
+    <div><b>Professional exam:</b> ${ex ? 'yes' + (t.exam_description ? ` <span class="v">· ${esc(t.exam_description.length > 160 ? t.exam_description.slice(0, 159) + '…' : t.exam_description)}</span>` : '') : ex === false ? 'no' : '–'}</div>
+    <div class="v" style="margin-top:4px">Click for the full record</div>`;
+  tip.hidden = false; moveTip(e);
+}
+const tRO = new ResizeObserver(() => { if (S && !$('#v-tracks').hidden) drawTracks(); });
+
 // ---------- slices ----------
 function chipHTML(pSlug, cSlug, ri, g, occReg, bestTrack) {
   const tr = occReg ? `<div class="trk">${(occReg.qualification_tracks || []).map((t, ti) => {
@@ -421,7 +518,8 @@ async function renderProf(slug) {
   const none = items.filter(x => !LICd(x.r));
   v.innerHTML = `<p class="crumbs"><a href="#overview">Overview</a> / profession</p><h2>${esc(p.name)}</h2>
     <p class="lede">A licensed regime in <b>${lic.length}</b> of ${NC} jurisdictions. Median entry barrier where licensed: <b>${fmtY(median(b))}</b>.
-    Each dot is one jurisdiction's entry barrier (median over its licensed regimes of the shortest route open to a newcomer); hover for the name, click for the record.</p>
+    Each dot is one jurisdiction's entry barrier (median over its licensed regimes of the shortest route open to a newcomer); hover for the name, click for the record.
+    <a href="#tracks-${hs(slug)}">Compare its qualification tracks across jurisdictions</a>.</p>
     ${dotPlot()}
     <p class="small">${none.length ? 'No licensed regime: ' + none.map(x => `<a href="#pair-${hs(slug)}--${hs(x.slug)}">${esc(x.c.code)}</a>`).join(', ') + '.' : ''}
       ${lic.length - b.length ? ` Barrier not computable: ${lic.filter(x => x.r.b == null).map(x => esc(x.c.code)).join(', ')}.` : ''}</p>
@@ -573,8 +671,8 @@ function md(src) {
 
 // ---------- routing ----------
 function show(id) {
-  for (const s of ['overview', 'barriers', 'slice', 'pair', 'about']) $('#v-' + s).hidden = s !== id;
-  for (const s of ['overview', 'barriers', 'about']) { const a = $('#nav-' + s); if (s === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  for (const s of ['overview', 'tracks', 'barriers', 'slice', 'pair', 'about']) $('#v-' + s).hidden = s !== id;
+  for (const s of ['overview', 'tracks', 'barriers', 'about']) { const a = $('#nav-' + s); if (s === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   tip.hidden = true;
 }
 let lastPair = '';
@@ -592,6 +690,11 @@ function route() {
   else if (h === 'about') { show('about'); scrollTo(0, 0); }
   else if (h === 'cite' || h.startsWith('about-')) { show('about'); document.getElementById(h)?.scrollIntoView(); }   // anchors inside About
   else if (h === 'barriers') { show('barriers'); renderBarriers(); }
+  else if (h === 'tracks' || h.startsWith('tracks-')) {
+    const s = sh(h.slice(7));
+    if (S.profs.some(p => p.slug === s)) { st.tprof = s; $('#tprof').value = s; }
+    show('tracks'); renderTracks();
+  }
   else { show('overview'); renderOverview(); renderResults(); }
 }
 let pendingReg = null;
@@ -619,6 +722,8 @@ addEventListener('hashchange', route);
   const copts = S.ctrys.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.slug}">${esc(c.name)}</option>`).join('');
   $('#hl').innerHTML = '<option value="">None</option>' + copts;
   $('#bref').innerHTML = '<option value="">None</option>' + copts;
+  $('#thl').innerHTML = '<option value="">None</option>' + copts;
+  $('#tprof').innerHTML = S.profs.slice().sort((a, b) => a.short.localeCompare(b.short)).map(p => `<option value="${p.slug}">${esc(p.short)}</option>`).join('');
   try { const saved = JSON.parse(localStorage.getItem('rp-explorer') || '{}'); for (const k of SAVED) if (saved[k] != null) st[k] = saved[k]; } catch (_) {}
   if (!M[st.metric]) st.metric = 's';                               // e.g. the comparison metric, since removed
   for (const k of SAVED) {
@@ -627,7 +732,9 @@ addEventListener('hashchange', route);
     el.onchange = () => {
       st[k] = el.value;
       try { localStorage.setItem('rp-explorer', JSON.stringify(Object.fromEntries(SAVED.map(x => [x, st[x]])))); } catch (_) {}
-      if (k[0] === 'b') renderBarriers(); else renderOverview();
+      if (k === 'tprof') location.hash = 'tracks-' + hs(st.tprof);
+      else if (k[0] === 't') renderTracks();
+      else if (k[0] === 'b') renderBarriers(); else renderOverview();
     };
   }
   $('#q').addEventListener('input', onQuery);
@@ -641,6 +748,11 @@ addEventListener('hashchange', route);
   bf.addEventListener('mousemove', e => { if (!tip.hidden) moveTip(e); });
   bf.addEventListener('mouseout', e => { if (e.target.closest('.bd') && !e.relatedTarget?.closest?.('.bd')) { tip.hidden = true; focusCountry(null); } });
   bRO.observe(bf.parentElement);
+  const tf = $('#tfig');
+  tf.addEventListener('mouseover', e => { const a = e.target.closest('a.tr'); if (a && TR?.rows) showTrackTip(e, TR.rows[+a.dataset.k]); });
+  tf.addEventListener('mousemove', e => { if (!tip.hidden) moveTip(e); });
+  tf.addEventListener('mouseout', e => { if (!e.relatedTarget?.closest?.('a.tr')) tip.hidden = true; });
+  tRO.observe(tf.parentElement);
   const repaint = () => { if (!$('#v-overview').hidden) renderOverview(); };
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint);
   new MutationObserver(repaint).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});

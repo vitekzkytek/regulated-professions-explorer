@@ -16,7 +16,8 @@
     <p class="figs" id="figs">Loading the dataset…</p>
     <nav class="bar">
       <a href="#overview" id="nav-overview">Overview</a>
-      <a href="#barriers" id="nav-barriers">Barrier comparison</a>
+      <a href="#tracks" id="nav-tracks">Qualification tracks</a>
+      <a href="#barriers" id="nav-barriers">Barrier comparison (experimental)</a>
       <a href="#about" id="nav-about">About the data</a>
       <a href="https://doi.org/10.5281/zenodo.25398110" class="ext" target="_blank" rel="noopener">Data</a>
       <a href="" class="ext l-paper" target="_blank" rel="noopener" hidden>Paper</a>
@@ -66,6 +67,32 @@
     <p class="ai-note">AI-generated data, not checked by hand. Use it to find leads, then verify them in the research reports and the cited laws.</p>
     <div class="scroll"><div class="bfig" id="bfig"></div></div>
     <p class="small" id="bnote"></p>
+  </section>
+
+  <section id="v-tracks" hidden>
+    <div class="controls">
+      <label class="ctl"><span>Profession</span><select id="tprof"></select></label>
+      <label class="ctl"><span>Jurisdictions</span><select id="tcols">
+        <option value="all">All 48</option><option value="eu">EU 27</option>
+        <option value="oecd">OECD (US as six states)</option><option value="us">US states</option>
+      </select></label>
+      <label class="ctl"><span>Regimes</span><select id="treg">
+        <option value="lic">Licensed only</option><option value="all">All, incl. registration and unregulated</option>
+      </select></label>
+      <label class="ctl"><span>Order jurisdictions</span><select id="tsort">
+        <option value="az">A–Z</option><option value="mindesc">Shortest track, longest first</option><option value="minasc">Shortest track, shortest first</option>
+      </select></label>
+      <label class="ctl"><span>Highlight jurisdiction</span><select id="thl"></select></label>
+    </div>
+    <div class="legend" id="tlegend"></div>
+    <p class="hint">One row per qualification track of a licensed regime: education and required practice laid end to end, a diamond marks a professional exam.
+      Hover a track for its details, click it for the full record.</p>
+    <p class="ai-note">AI-generated data, not checked by hand. Use it to find leads, then verify them in the research reports and the cited laws.</p>
+    <div class="scroll"><div class="tfig" id="tfig"></div></div>
+    <p class="small" id="tnote"></p>
+    <p class="small tnote2">Education length is not in the data: it is drawn as the nominal number of years after compulsory schooling for the level
+      (upper secondary 4, post-secondary and short-cycle 6, bachelor 7, master 9, doctorate 12); actual lengths differ between countries.
+      Practice and exam are as recorded. All recorded tracks are shown, including exceptional ones such as routes for former officials.</p>
   </section>
 
   <section id="v-slice" hidden></section>
@@ -153,7 +180,10 @@
       <dt>Colours</dt><dd>Each measure has its own hue. The barrier uses a square-root scale because most values are near zero; the number of licensed regimes a linear one.
         The regulation status uses dark and light blue for the two licensed mixes and orange for registration or certification without a licence.
         An outlined empty cell means the pair has no licensed regime; a hatched cell means the value cannot be computed from the record.</dd>
-      <dt>Barrier comparison</dt><dd>One row per profession, one dot per jurisdiction with a licensed regime and a computable barrier.
+      <dt>Qualification tracks</dt><dd>One row per qualification track of a licensed regime of the chosen profession. Education is drawn as the nominal
+        number of years after compulsory schooling for its level (the records hold the level, not the length), required practice is laid after it, and a diamond marks
+        a professional exam. Dark blue education means a prescribed field, lighter blue any field.</dd>
+      <dt>Barrier comparison (experimental)</dt><dd>One row per profession, one dot per jurisdiction with a licensed regime and a computable barrier.
         The black tick is the median over the chosen group of jurisdictions, and the right-hand column counts the jurisdictions with a licensed regime.
         A highlighted jurisdiction is drawn in orange, with its difference from the median; “no licence” means it has no licensed regime for the profession.</dd>
     </dl>
